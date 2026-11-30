@@ -28,11 +28,13 @@ def test_tasks_write_only_beneath_the_output(tmp_path):
     root = Path(reproduce.ROOT)
     for task in reproduce.build_tasks(tmp_path):
         assert Path(task["out"]).is_relative_to(tmp_path)
+        # The interpreter, the checkout and the output may live anywhere
+        # (for example beneath the home directory on CI runners).
         text = " ".join(map(str, task["cmd"]))
-        assert "/paper/" not in text.replace(str(root / "benchmarks" / "paper"), "")
-        assert str(Path.home()) not in text.replace(str(root), "").replace(
-            str(tmp_path), ""
-        )
+        for allowed in (reproduce.PY, str(tmp_path), str(root)):
+            text = text.replace(allowed, "")
+        assert "/paper/" not in text.replace("/benchmarks/paper/", "/")
+        assert str(Path.home()) not in text
 
 
 def test_dry_run_reports_every_stage(tmp_path, capsys):
