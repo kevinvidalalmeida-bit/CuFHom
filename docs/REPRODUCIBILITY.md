@@ -17,6 +17,24 @@ La campaña completa necesita CuPy/CUDA y memoria suficiente. Cada ejecución ex
 directorio nuevo y conserva los fallos y auditorías. Los resultados nuevos no
 sobrescriben mediciones anteriores ni sustituyen automáticamente las del artículo.
 
+## Campaña completa con un comando
+
+```bash
+python -m pip install -e '.[gpu,test]'
+python tools/fetch_external.py
+python -m benchmarks.paper.reproduce --dry-run
+python -m benchmarks.paper.reproduce
+```
+
+`tools/fetch_external.py` descarga UNO-CG (FANS) y FFTHomPy en las revisiones
+fijadas abajo; FANS necesita además PyTorch con CUDA, h5py y einops.
+`benchmarks.paper.reproduce` ejecuta todas las etapas en orden, cada tarea en
+un proceso propio, y se reanuda con el mismo comando si se interrumpe. Las
+etapas y sus módulos se describen en la
+[guía de campaña](../benchmarks/paper/README.md#campaña-completa-con-un-comando).
+Las siete geometrías se regeneran de forma determinista a partir de
+`benchmarks/paper/inputs/`; sus huellas están en `geometry_checks.json`.
+
 ## Entradas y protocolos
 
 - `benchmarks/paper/inputs/`: geometrías, materiales y una imagen pública

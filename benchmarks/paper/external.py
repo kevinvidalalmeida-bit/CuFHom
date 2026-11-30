@@ -97,7 +97,7 @@ def _general_material(torch, config):
     return GeneralLinearElasticity(n_dim=3, **config)
 
 
-def fans(index, table, eta, *, source=None, maxiter=3000):
+def fans(index, table, eta, *, source=None, maxiter=3000, precision="fp64"):
     """Run FANS FP64 with fresh nodal Linf audits and corrected assembly.
 
     Inputs are host arrays. Imports and CUDA-context initialization precede the
@@ -127,7 +127,11 @@ def fans(index, table, eta, *, source=None, maxiter=3000):
     isotropic = 2 * shear[:, None, None] * np.eye(6)
     isotropic[:, :3, :3] += lame[:, None, None]
     anisotropic = not np.allclose(matrices, isotropic, rtol=1e-14, atol=1e-13)
-    config = {"device": "cuda:0", "dtype": torch.float64}
+    # FP64 for every reported comparison; FP32 only for the convergence-limit check.
+    config = {
+        "device": "cuda:0",
+        "dtype": torch.float64 if precision == "fp64" else torch.float32,
+    }
     material = (
         _general_material(torch, config)
         if anisotropic
@@ -332,13 +336,20 @@ def main(argv=None):
     parser.add_argument("--source", type=Path, help="Optional upstream checkout root")
     parser.add_argument("--warm", type=int, default=3)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--fans-fp32-limit",
+        action="store_true",
+        help="Allow FANS FP32 (convergence-limit check only, not a comparison)",
+    )
     args = parser.parse_args(argv)
     if not 0 < args.eta < 1 or args.warm < 0:
         parser.error("eta must be in (0,1) and warm must be nonnegative")
     if args.output.exists():
         parser.error(f"Refusing to overwrite {args.output}")
-    if args.solver == "fans" and args.precision != "fp64":
-        parser.error("FANS FP32 is excluded: its physical tolerance was not met")
+    if args.solver == "fans" and args.precision != "fp64" and not args.fans_fp32_limit:
+        parser.error(
+            "FANS FP32 is excluded from the comparisons; use --fans-fp32-limit for the limit check"
+        )
     index, table, metadata = prepare_case(args.case, args.grid)
     result = {
         "solver": args.solver,
@@ -352,7 +363,9 @@ def main(argv=None):
     try:
         for i in range(1 + args.warm):
             if args.solver == "fans":
-                call = fans(index, table, args.eta, source=args.source)
+                call = fans(
+                    index, table, args.eta, source=args.source, precision=args.precision
+                )
             else:
                 call = ffthompy(
                     index, table, args.eta, source=args.source, precision=args.precision

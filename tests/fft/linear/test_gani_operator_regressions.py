@@ -356,3 +356,57 @@ def test_cuda_aligned_evaluation_matches_library(monkeypatch, arithmetic):
         )
     finally:
         fft.set_fft_backend(previous)
+
+
+@pytest.mark.gpu
+@cuda_only
+def test_cuda_df64_evaluation_with_fp64_residual_storage(monkeypatch):
+    """df64 evaluations may store the residual in FP64 (not FP32-rounded)."""
+    cp = pytest.importorskip("cupy")
+    from cufhom.fft.linear import evaluation, fused
+    from cufhom_core.tensors import fft
+
+    from tests.fft.linear.test_linear_fused_fft import _problem
+
+    monkeypatch.setenv("CUFHOM_FUSED_COMPILE", "sync")
+    previous = fft.get_fft_backend()
+    fft.set_fft_backend("cupy")
+    try:
+        shape = (48, 45, 64)
+        Q, descriptor, rng = _problem(shape, seed=20261127)
+        working = fused.FusedPipeline(Q, descriptor)
+        Q = Q.tiled(working.config["ta"])
+        descriptor.material_table = descriptor.material_table.astype(cp.float64)
+        z = Q.adjoint(cp.asarray(rng.standard_normal((6,) + shape)))
+        macro = np.array([1.0, 0.0, 0.0, 0.25, 0.0, 0.0])
+        out = {}
+        for arithmetic, storage in (
+            ("df64", "float64"),
+            ("float64", "float64"),
+            ("df64", "float32"),
+        ):
+            evaluator = evaluation.EvaluationPipeline(
+                Q, descriptor, arithmetic, ids=working.ids, residual=storage
+            )
+            residual = cp.empty(Q.size, evaluator.residual)
+            evaluator.inverse(z)
+            rr, audit, _ = evaluator.forward(macro, residual)
+            evaluator.release()
+            out[arithmetic, storage] = residual, rr, audit
+        df, fp, rounded = (
+            out["df64", "float64"],
+            out["float64", "float64"],
+            out["df64", "float32"],
+        )
+        assert df[0].dtype == cp.complex128
+        scale = float(cp.linalg.norm(fp[0]))
+        assert float(cp.linalg.norm(df[0] - fp[0])) <= 1e-12 * scale
+        # Same df64 values, only the storage rounding differs.
+        assert (
+            float(cp.linalg.norm(df[0].astype(cp.complex64) - rounded[0]))
+            <= 1e-6 * scale
+        )
+        np.testing.assert_allclose(df[2], fp[2], rtol=1e-12)
+        np.testing.assert_allclose(df[1], fp[1], rtol=1e-12)
+    finally:
+        fft.set_fft_backend(previous)

@@ -75,7 +75,7 @@ def _spectral_parts(field, q):
 
 def _gani(material, fields, lengths, reference):
     shape, n = material.shape, int(np.prod(material.shape))
-    _, bulk, shear = isotropic_reference(material.stiffness, reference)
+    _, bulk, shear = isotropic_reference(material.reference_stiffness, reference)
     transverse = np.sqrt(1 / (2 * shear))
     longitudinal = np.sqrt(1 / (bulk + 4 * shear / 3))
     q, weights = _geometry(shape, lengths)

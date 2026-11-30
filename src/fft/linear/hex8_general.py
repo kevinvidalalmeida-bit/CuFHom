@@ -21,6 +21,7 @@ from .common import (
     device_label_counts,
     energy_report,
     energy_tolerance,
+    reference_phases,
     working_material_check,
 )
 
@@ -763,7 +764,11 @@ class Hex8Operator:
             raise ValueError("backend must be numpy or available cupy")
         self.xp = np if backend == "numpy" else cp
         self.reference = _material_table(
-            (self.C.mean(0) if reference is None else np.asarray(reference))[None],
+            (
+                reference_phases(labels, self.C).mean(0)
+                if reference is None
+                else np.asarray(reference)
+            )[None],
             np.float64,
         )[0]
         from .common import reference_bounds
@@ -2120,8 +2125,12 @@ def homogenize_hex8(
     working=None,
     energy_rtol=None,
     evaluation="df64",
+    corrected=True,
 ):
     """Six-load full energy matrix with native physical audits.
+
+    corrected=False assembles directly from the mean stresses (the same 21
+    entries without residual contractions) and retains no solutions.
 
     C_stress is the Gauss-averaged stress of each accepted solution. The
     energy matrix uses, for b <= a, C[a,b] = C_stress[b,a] - u_b . r_a with
@@ -2235,11 +2244,11 @@ def homogenize_hex8(
                 if xp is not np
                 else op.mean_stress(u, macro)
             )
-            product = op.dot(u, r)
+            product = op.dot(u, r) if corrected else 0.0
         for b, ub in enumerate(retained):
             correction[a, b] = correction[b, a] = _stored_dot(op, ub, r)
-        correction[a, a] = product
-        if a < 5 or return_fields:
+        correction[a, a] = product if corrected else 0.0
+        if (a < 5 and corrected) or return_fields:
             if isinstance(u, HostVector):
                 retained.append(u.rounded(keep).reshape(3, *op.shape))
             elif len(retained) >= slots and xp is not np:

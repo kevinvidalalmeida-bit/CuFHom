@@ -1405,7 +1405,7 @@ def _solve_homogenization(p: dict[str, Any]) -> np.ndarray:
         from .common import isotropic_reference
 
         _, Km_, Gm_ = isotropic_reference(
-            explicit_material.stiffness, p.get("reference_stiffness")
+            explicit_material.reference_stiffness, p.get("reference_stiffness")
         )
     else:
         Km_, Gm_ = Enu_to_KG(p["Em"], p["nu_m"])
