@@ -238,6 +238,15 @@ class IndexedMaterial:
         """Return the three spatial dimensions of the owned material index array."""
         return self.index.shape
 
+    @property
+    def reference_stiffness(self):
+        """Distinct matrices present in the image (see reference_phases)."""
+        cached = self.__dict__.get("_reference_stiffness")
+        if cached is None:
+            cached = reference_phases(self.index, self.stiffness)
+            object.__setattr__(self, "_reference_stiffness", cached)
+        return cached
+
 
 @dataclass(frozen=True)
 class SolveOptions:
@@ -284,6 +293,22 @@ def cell_lengths(lengths):
     if values.shape != (3,) or not np.isfinite(values).all() or np.any(values <= 0):
         raise ValueError("lengths must be three positive finite X,Y,Z values")
     return tuple(float(v) for v in values)
+
+
+def reference_phases(index, stiffness):
+    """Constitutive matrices that define the default reference.
+
+    The default reference averages the distinct matrices present in the image,
+    so that table entries absent from the image or repeated under several
+    labels do not change it. The table itself is returned, unchanged and in
+    order, when every entry is used and distinct.
+    """
+    c = np.asarray(stiffness)
+    counts = np.bincount(np.asarray(index).ravel(), minlength=len(c))
+    used = np.flatnonzero(counts)
+    _, first = np.unique(c[used].reshape(len(used), -1), axis=0, return_index=True)
+    keep = used[np.sort(first)]
+    return c if len(keep) == len(c) else c[keep]
 
 
 def isotropic_reference(stiffness, reference=None):

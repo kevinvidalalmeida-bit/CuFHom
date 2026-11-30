@@ -148,6 +148,19 @@ python benchmarks/paper/run.py --dry-run
 python benchmarks/paper/run.py --backend numpy --small --output results/smoke
 ```
 
+Para ejecutar la campaña completa, etapa por etapa y con reanudación
+automática, en una GPU NVIDIA:
+
+```bash
+python -m pip install -e '.[gpu,test]'
+python tools/fetch_external.py                 # FANS (UNO-CG) y FFTHomPy fijados
+python -m benchmarks.paper.reproduce --list    # etapas y número de tareas
+python -m benchmarks.paper.reproduce           # todo, una tarea tras otra
+```
+
+Los registros quedan en `results/reproduce/`; `--only <etapa>` ejecuta una sola
+etapa y `--skip-external` omite los comparadores externos.
+
 Las campañas completas usan CUDA y guardan las seis auditorías, matrices,
 huellas de las entradas y fuentes, entorno y fronteras de medición. Consulta la
 [guía de reproducción](docs/REPRODUCIBILITY.md) y los

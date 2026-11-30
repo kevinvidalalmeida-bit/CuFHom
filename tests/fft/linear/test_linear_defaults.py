@@ -189,3 +189,73 @@ def test_default_without_cuda_preserves_analytic_cpu_solution(monkeypatch, tmp_p
     assert detail["fft_backend"]["requested"] == "scipy"
     assert detail["solver_real_dtype"] == "float64"
     assert "fft_backend" not in p
+
+
+@pytest.mark.parametrize("kind", ["gani", "hex8"])
+def test_default_reference_ignores_unused_and_repeated_table_entries(kind):
+    """The default reference averages the distinct matrices in the image."""
+    from cufhom.fft.linear.common import IndexedMaterial, reference_phases
+    from cufhom.fft.linear.framework import homogenize
+
+    rng = np.random.default_rng(20261127)
+    a = rng.normal(size=(2, 6, 6))
+    table = a.transpose(0, 2, 1) @ a + 2 * np.eye(6)
+    table[1] *= 4
+    labels = (rng.random((5, 6, 7)) < 0.4).astype(np.int32)
+    # Label 2 repeats phase 1 and label 3 is absent from the image.
+    padded = np.concatenate([table, table[1:2], 9 * table[:1]])
+    relabeled = np.where(labels == 1, np.where(rng.random(labels.shape) < 0.5, 1, 2), 0)
+    relabeled = relabeled.astype(np.int32)
+    assert reference_phases(labels, table) is table
+    np.testing.assert_array_equal(reference_phases(relabeled, padded), table)
+    material = IndexedMaterial(relabeled, padded)
+    np.testing.assert_array_equal(material.reference_stiffness, table)
+    options = dict(
+        discretization=kind, backend="numpy", lengths=(0.8, 1.3, 1.1), rtol=1e-10
+    )
+    plain = homogenize(labels, table, **options)
+    padded_result = homogenize(relabeled, padded, **options)
+    np.testing.assert_array_equal(
+        np.asarray(padded_result["reference"]), np.asarray(plain["reference"])
+    )
+    assert padded_result["iterations"] == plain["iterations"]
+    np.testing.assert_allclose(padded_result["C"], plain["C"], rtol=1e-13, atol=1e-13)
+
+
+def test_direct_gani_assembly_requires_the_cuda_route():
+    from cufhom.fft.linear.framework import homogenize
+
+    with pytest.raises(ValueError, match="CUDA"):
+        homogenize(
+            np.zeros((3, 3, 3), np.int32),
+            3 * np.eye(6)[None],
+            discretization="gani",
+            backend="numpy",
+            rtol=1e-6,
+            assembly="direct",
+        )
+
+
+@pytest.mark.parametrize("kind", ["hex8"])
+def test_direct_assembly_returns_mirrored_mean_stress(kind):
+    """assembly='direct' uses the same solutions without residual contractions."""
+    from cufhom.fft.linear.framework import homogenize
+
+    rng = np.random.default_rng(20261127)
+    a = rng.normal(size=(2, 6, 6))
+    table = a.transpose(0, 2, 1) @ a + 2 * np.eye(6)
+    labels = (rng.random((5, 6, 7)) < 0.4).astype(np.int32)
+    options = dict(
+        discretization=kind, backend="numpy", lengths=(0.8, 1.3, 1.1), rtol=1e-6
+    )
+    corrected = homogenize(labels, table, **options)
+    direct = homogenize(labels, table, assembly="direct", **options)
+    assert direct["assembly"] == "direct" and corrected["assembly"] == "corrected"
+    assert direct["iterations"] == corrected["iterations"]
+    lower = np.tril(np.asarray(corrected["C_stress"], float).T)
+    expected = lower + np.tril(lower, -1).T
+    np.testing.assert_allclose(
+        direct["C"], 0.5 * expected + 0.5 * expected.T, rtol=1e-14, atol=1e-14
+    )
+    with pytest.raises(ValueError):
+        homogenize(labels, table, assembly="other", **options)

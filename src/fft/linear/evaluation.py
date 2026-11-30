@@ -248,11 +248,16 @@ def _specs(
         }
     finally:
         _SOURCE_REAL.reset(token)
-    specialize = (
-        df_source
-        if arithmetic == "df64"
-        else (lambda s: _FP64 + cuda_source(s, np.float64))
-    )
+    if arithmetic != "df64":
+        specialize = lambda s: _FP64 + cuda_source(s, np.float64)  # noqa: E731
+    elif residual == "float64":
+        # df_source maps the residual storage type float2_t to FP32 float2;
+        # keep it so that the prepended typedef selects double2 storage.
+        specialize = lambda s: df_source(  # noqa: E731
+            s.replace("float2_t", "_RESIDUAL2_T")
+        ).replace("_RESIDUAL2_T", "float2_t")
+    else:
+        specialize = df_source
     specs = {}
     for name, (source, entry, smem) in sources.items():
         code = specialize(source).replace(

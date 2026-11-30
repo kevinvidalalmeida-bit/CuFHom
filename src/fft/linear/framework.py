@@ -49,8 +49,14 @@ def homogenize(
     evaluation="df64",
     verify_tensor=False,
     verification_rtol=None,
+    assembly="corrected",
 ):
     """Solve six unit Mandel loads on the same indexed coefficient image.
+
+    assembly='corrected' (default) returns the residual-corrected tensor;
+    assembly='direct' returns the tensor assembled from the mean stresses of
+    the same accepted solutions and, on CUDA, skips solution retention and
+    residual contractions (used to time direct assembly).
 
     Select precision='fp32', 'fp64' or 'mixed'; dtype and working need not be
     set together with it. FP32 rounds material storage and Krylov vectors to
@@ -127,6 +133,10 @@ def homogenize(
         raise ValueError("discretization must be gani or hex8")
     if evaluation not in ("df64", "float64"):
         raise ValueError("evaluation must be df64 or float64")
+    if assembly not in ("corrected", "direct"):
+        raise ValueError("assembly must be corrected or direct")
+    if assembly == "direct" and verify_tensor:
+        raise ValueError("Tensor verification applies to the corrected assembly")
     energy_rtol = energy_tolerance(energy_rtol)
     verification_rtol = energy_tolerance(verification_rtol)
     if not isinstance(verify_tensor, (bool, np.bool_)) or (
@@ -176,6 +186,8 @@ def homogenize(
         raise ValueError(
             "A distinct working precision requires CUDA, float64 and float32 Krylov kernels"
         )
+    if assembly == "direct" and kind == "gani" and backend != "cupy":
+        raise ValueError("Direct GaNi assembly uses the CUDA coordinate route")
     if energy_rtol is not None and backend != "cupy":
         raise ValueError("The energy criterion is implemented by the CUDA PCG")
     if reference is not None:
@@ -213,6 +225,7 @@ def homogenize(
                 evaluation,
                 fields,
                 configuration=configuration,
+                corrected=assembly == "corrected",
             )
         elif kind == "gani":
             result = _gani(
@@ -229,7 +242,9 @@ def homogenize(
                 energy_rtol,
                 evaluation,
                 fields,
+                corrected=assembly == "corrected",
             )
+    result["assembly"] = assembly
     result["C"], defect = checked_energy_matrix(
         result["C"], symmetry_rtol=max(10 * rtol, 100 * np.finfo(data.dtype).eps)
     )
@@ -254,7 +269,9 @@ def homogenize(
     )
     fallback = None
     if kind == "gani":
-        _, bulk, shear = isotropic_reference(data.stiffness, result["reference"])
+        _, bulk, shear = isotropic_reference(
+            data.reference_stiffness, result["reference"]
+        )
         constant = max(1 / (2 * shear), 1 / (bulk + 4 * shear / 3))
         fallback = [
             constant
@@ -409,7 +426,7 @@ def _gani(material, lengths, options, reference, working, energy_rtol, fields=No
 
     from .solver import solve_homogenization
 
-    c0, _, _ = isotropic_reference(material.stiffness, reference)
+    c0, _, _ = isotropic_reference(material.reference_stiffness, reference)
     # The core equations/audits use N*RMS on CUDA and RMS on CPU. Convert the
     # public absolute tolerance at entry, and normalize only the output metadata.
     scale = int(np.prod(material.shape)) if options.backend == "cupy" else 1
@@ -495,13 +512,14 @@ def _gani_mixed(
     evaluation="df64",
     fields=None,
     configuration="mixed",
+    corrected=True,
 ):
     """CUDA GaNi with identity assembly in any configuration (coordinates.homogenize_gani_mixed)."""
     from cufhom_core.applications import _solver_info_payload
 
     from .coordinates import homogenize_gani_mixed
 
-    c0, _, _ = isotropic_reference(material.stiffness, reference)
+    c0, _, _ = isotropic_reference(material.reference_stiffness, reference)
     native = homogenize_gani_mixed(
         material,
         lengths,
@@ -514,6 +532,7 @@ def _gani_mixed(
         evaluation=evaluation,
         field_consumer=None if fields is None else fields.append,
         configuration=configuration,
+        corrected=corrected,
     )
     # Same per-load schema as the core GaNi report of the FP64 route.
     infos = [_solver_info_payload(info, [a]) for a, info in enumerate(native["infos"])]
@@ -584,6 +603,7 @@ def _hex8(
     energy_rtol,
     evaluation="df64",
     fields=None,
+    corrected=True,
 ):
     from .hex8_general import Hex8Operator, homogenize_hex8
 
@@ -609,6 +629,7 @@ def _hex8(
         energy_rtol=energy_rtol,
         return_fields=fields is not None,
         evaluation="float64" if working == np.float64 else evaluation,
+        corrected=corrected,
     )
     if fields is not None:
         fields.extend(native.pop("solutions"))

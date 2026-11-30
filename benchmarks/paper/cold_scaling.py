@@ -1,4 +1,4 @@
-"""Measure three isolated cold calls at every native Figure-11 grid.
+"""Measure three isolated cold calls at every native grid-scaling grid.
 
 Use private empty CuPy/CuFHom disk caches for each worker. The CUDA driver
 cache is retained. Historical first/warm measurements are never rewritten.
@@ -193,7 +193,7 @@ def main():
         or len(set(args.grids)) != len(args.grids)
         or args.passes < 1
     ):
-        parser.error("Choose distinct Figure-11 grids and a positive pass count")
+        parser.error("Choose distinct grid-scaling grids and a positive pass count")
     points = conditions(tuple(args.grids), args.passes)
     if args.dry_run:
         print(json.dumps(dict(conditions=len(points), points=points), indent=2))
@@ -218,9 +218,9 @@ def main():
                 points=points,
                 passes=args.passes,
                 eta=1e-6,
-                source="Figure 11 native CuFHom grids and precisions; new cold calls only",
+                source="native CuFHom grid-scaling grids and precisions; new cold calls only",
                 warm_calls=0,
-                timing="Figure-11 historical descriptor-excluded clock",
+                timing="descriptor-excluded clock of the grid-scaling study",
                 driver_cache="retained",
                 application_cache="empty and private per worker",
                 analysis="no cold-time interpretation or cold-minus-first analysis",

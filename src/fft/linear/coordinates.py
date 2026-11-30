@@ -2041,8 +2041,12 @@ def homogenize_gani_mixed(
     evaluation="df64",
     field_consumer=None,
     configuration="mixed",
+    corrected=True,
 ):
     """Six unit Mandel loads of the GaNi coordinate route with identity assembly.
+
+    corrected=False assembles directly from the mean stresses (the same 21
+    entries without residual contractions) and retains no solutions.
 
     For b <= a, C[a,b] = <sigma_a>_b - Re(z_b^H r_a)/N with r_a the fresh
     residual of load a (stored in the working precision): the field energy of
@@ -2095,6 +2099,7 @@ def homogenize_gani_mixed(
             evaluation,
             field_consumer,
             configuration,
+            corrected,
         )
     finally:
         core_fft.set_fft_backend(previous)
@@ -2113,6 +2118,7 @@ def _six_mixed_loads(
     evaluation,
     field_consumer=None,
     configuration="mixed",
+    corrected=True,
 ):
     import cupyx
 
@@ -2163,11 +2169,13 @@ def _six_mixed_loads(
         r = out["residual"]
         for b, zb in enumerate(retained):
             correction[a, b] = correction[b, a] = _real_dot(zb, r) / volume
-        correction[a, a] = _solution_dot(out["z"], r) / volume
-        if a < 5 and isinstance(out["z"], _HostVector):
+        if corrected:
+            correction[a, a] = _solution_dot(out["z"], r) / volume
+        retain = corrected and a < 5
+        if retain and isinstance(out["z"], _HostVector):
             retained.append(out["z"].rounded())
             slots = 0
-        elif a < 5:
+        elif retain:
             z32 = out["z"].astype(
                 cp.complex64, copy=False
             )  # an FP32 solution is retained as is

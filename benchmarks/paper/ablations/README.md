@@ -79,3 +79,11 @@ Los pares `gani_krylov` y `gani_reference` están disponibles para nuevas
 extensiones; su presencia en el ejecutor no implica que tengan cifras en
 la tabla histórica. El control de referencia cambia el precondicionador
 y registra `reference_changed=true`, conservando el mismo problema físico.
+
+## Referencia interna acumulada
+
+`python -m benchmarks.paper.ablations.cumulative --output <dir-nuevo>` mide, con
+el mismo protocolo, una referencia interna sin optimizar (HEX8: acción por
+puntos de Gauss por etapas y cuFFT; GaNi: ruta cuFFT con cargas transformadas
+directamente) y añade en orden fijo una optimización por paso hasta CuFHom
+FP64 y mixto. Cada nivel comprueba que sus controles se ejecutaron.

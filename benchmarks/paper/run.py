@@ -288,6 +288,7 @@ def worker(point, destination):
                         evaluation="df64",
                         maxiter=3000,
                         atol=0.0,
+                        assembly=point.get("assembly", "corrected"),
                     )
                 if cupy is not None:
                     cupy.cuda.Device().synchronize()
@@ -303,6 +304,7 @@ def worker(point, destination):
                 "iterations": result["iterations"],
                 "mean_updates": float(np.mean(result["iterations"])),
                 "audits": result["audits"],
+                "assembly": result.get("assembly", "corrected"),
                 "C_corrected": result["C"],
                 "C_direct": result.get("C_stress"),
                 "C_symmetrized": None
