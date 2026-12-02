@@ -71,7 +71,7 @@ def _resolve_affine_sensitivity_batch_size(pb, field_shape, nloads):
     """Choose a bounded GPU RHS batch without risking a large-grid OOM."""
     requested = int(pb.solve.get("affine_sensitivity_batch_size", 0))
     if requested < 0:
-        raise ValueError("affine_sensitivity_batch_size debe ser no negativo.")
+        raise ValueError("affine_sensitivity_batch_size must be nonnegative.")
     if requested > 0:
         return max(1, min(requested, int(nloads)))
     if (
@@ -631,7 +631,7 @@ def solve_affine_sensitivity_fields(D, Nbar, Afun, pb, GN, solutions, fft_form='
     if not names:
         names = ['gamma_{0}'.format(q) for q in range(q_count)]
     if len(names) != q_count:
-        raise ValueError("affine_sensitivity_names no coincide con affine_sensitivity_cfields.")
+        raise ValueError("affine_sensitivity_names does not match affine_sensitivity_cfields.")
 
     active_load_ids = pb.solve.get('active_load_ids', None)
     if active_load_ids is None:
@@ -639,7 +639,7 @@ def solve_affine_sensitivity_fields(D, Nbar, Afun, pb, GN, solutions, fft_form='
     else:
         load_ids = sorted({int(value) for value in active_load_ids})
     if any(not hasattr(solutions[iL], 'val') for iL in load_ids):
-        raise RuntimeError("No hay soluciones primales para calcular sensibilidades afines.")
+        raise RuntimeError("No primal solutions are available to compute affine sensitivities.")
 
     real_dtype = _solver_real_dtype(pb)
     batch_size = _resolve_affine_sensitivity_batch_size(
@@ -669,7 +669,7 @@ def solve_affine_sensitivity_fields(D, Nbar, Afun, pb, GN, solutions, fft_form='
                 index = spec.get('index', None)
                 table = spec.get('table', None)
                 if index is None or table is None:
-                    raise ValueError("Descriptor sym21_indexed sin index/table.")
+                    raise ValueError("sym21_indexed descriptor is missing index/table.")
                 index_shape = tuple(int(value) for value in getattr(index, 'shape', ()))
                 if index_shape == field_shape:
                     val = index[None, ...]
@@ -677,8 +677,8 @@ def solve_affine_sensitivity_fields(D, Nbar, Afun, pb, GN, solutions, fft_form='
                     val = index
                 else:
                     raise ValueError(
-                        "Indice dA/dgamma incompatible: "
-                        "se esperaba (*N) o (1, *N)."
+                        "Incompatible dA/dgamma index: "
+                        "expected (*N) or (1, *N)."
                     )
                 tensor = Tensor(
                     name='dA_dgamma_{0}'.format(q),
@@ -696,7 +696,7 @@ def solve_affine_sensitivity_fields(D, Nbar, Afun, pb, GN, solutions, fft_form='
             if 'cfield' in spec:
                 spec = spec['cfield']
             else:
-                raise ValueError("Descriptor dA/dgamma no soportado: {0}".format(storage))
+                raise ValueError("Unsupported dA/dgamma descriptor: {0}".format(storage))
 
         cfield_shape = tuple(int(value) for value in np.shape(spec))
         if cfield_shape[:1] == (21,):
@@ -707,8 +707,8 @@ def solve_affine_sensitivity_fields(D, Nbar, Afun, pb, GN, solutions, fft_form='
             order = 2
         else:
             raise ValueError(
-                "Campo dA/dgamma incompatible: "
-                "se esperaba (21, *N) o (6, 6, *N)."
+                "Incompatible dA/dgamma field: "
+                "expected (21, *N) or (6, 6, *N)."
             )
         return Tensor(
             name='dA_dgamma_{0}'.format(q),
@@ -874,7 +874,7 @@ def stream_primal_solution_fields_before_sensitivity(D, Nbar, pb, solutions, loa
     for load_id in load_ids:
         load_id = int(load_id)
         if not hasattr(solutions[load_id], 'val'):
-            raise RuntimeError("No hay solucion primal para emitir campos en streaming.")
+            raise RuntimeError("No primal solution is available to stream fields.")
         total = to_host_array(solutions[load_id].val).astype(field_dtype, copy=False)
         fluctuation = total.copy()
         E = load_macro_strain(pb, load_id, D, field_dtype)
@@ -903,14 +903,14 @@ def stream_primal_equilibrated_stresses(D, Nbar, pb, solutions, A, GN, load_ids)
         return
     field_dtype = np.dtype(pb.solve.get('stress_field_dtype', _solver_real_dtype(pb)))
     if field_dtype not in {np.dtype(np.float32), np.dtype(np.float64)}:
-        raise ValueError("stress_field_dtype debe ser float32 o float64.")
+        raise ValueError("stress_field_dtype must be float32 or float64.")
     equilibrate = bool(pb.solve.get('stress_field_equilibrate', True))
     field_shape = tuple(int(v) for v in np.asarray(Nbar, dtype=int).tolist())
     consumed, defects = [], []
     for load_id in load_ids:
         load_id = int(load_id)
         if not hasattr(solutions[load_id], 'val'):
-            raise RuntimeError("No hay solucion primal para emitir tensiones.")
+            raise RuntimeError("No primal solution is available to emit stresses.")
         stress = A(solutions[load_id])
         compatible = GN(stress)
         stress_val = stress.val
@@ -1064,7 +1064,7 @@ def elasticity(problem):
     else:
         load_ids = sorted({int(value) for value in active_load_ids})
         if not load_ids or any(value < 0 or value >= D for value in load_ids):
-            raise ValueError("active_load_ids contiene cargas inválidas.")
+            raise ValueError("active_load_ids contains invalid loads.")
     _solve_loads(D, N, Afun, pb, GN, A, fft_form, load_ids, solutions, results,
                  load_solver_infos, load_timings, app_timing)
     tim.measure()

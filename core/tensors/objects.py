@@ -556,7 +556,7 @@ def indexed_sym21_product(x, y):
         value = cp.asarray(value)
     out = indexed_sym21_array(x, value)
     if out is None:
-        raise NotImplementedError("indexed_sym21_product requiere campos y coeficientes CuPy de igual precision FP32/FP64.")
+        raise NotImplementedError("indexed_sym21_product requires CuPy fields and coefficients with matching FP32/FP64 precision.")
     order = len(out.shape) - len(x.N)
     return y.copy(name='{0}({1})'.format(x.name, y.name), val=out, order=order)
 
@@ -882,7 +882,7 @@ def elasticity_direct_product(x, y):
         if out is not None:
             order = len(out.shape) - len(x.N)
             return y.copy(name='{0}({1})'.format(x.name, y.name), val=out, order=order)
-    raise NotImplementedError("elasticity_direct_product requiere CuPy y arreglos GPU.")
+    raise NotImplementedError("elasticity_direct_product requires CuPy and GPU arrays.")
 
 def scalar_product(y, x):
     assert(isinstance(x, Tensor))

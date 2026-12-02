@@ -1,9 +1,9 @@
-# Reproducción de los experimentos lineales
+# Reproducing the linear experiments
 
-El código público incluye la biblioteca, sus pruebas, los ejemplos CPU y una
-campaña reproducible en `benchmarks/paper/`. No necesita archivos editoriales.
+The public code includes the library, its tests, CPU examples and a reproducible
+campaign in `benchmarks/paper/`. It does not require manuscript files.
 
-## Preparación
+## Setup
 
 ```bash
 python -m pip install -e '.[dev]'
@@ -12,12 +12,12 @@ python benchmarks/paper/run.py --dry-run
 python benchmarks/paper/run.py --backend numpy --small --output results/smoke
 ```
 
-`--small` verifica la instalación y las entradas en mallas pequeñas, sin CUDA.
-La campaña completa necesita CuPy/CUDA y memoria suficiente. Cada ejecución exige un
-directorio nuevo y conserva los fallos y auditorías. Los resultados nuevos no
-sobrescriben mediciones anteriores ni sustituyen automáticamente las del artículo.
+`--small` checks the installation and inputs on small grids, without CUDA. The
+complete campaign needs CuPy/CUDA and sufficient memory. Each run requires a new
+directory and preserves failures and audits. New results do not overwrite previous
+measurements or automatically replace those reported in the paper.
 
-## Campaña completa con un comando
+## Complete campaign with one command
 
 ```bash
 python -m pip install -e '.[gpu,test]'
@@ -26,42 +26,43 @@ python -m benchmarks.paper.reproduce --dry-run
 python -m benchmarks.paper.reproduce
 ```
 
-`tools/fetch_external.py` descarga UNO-CG (FANS) y FFTHomPy en las revisiones
-fijadas abajo; FANS necesita además PyTorch con CUDA, h5py y einops.
-`benchmarks.paper.reproduce` ejecuta todas las etapas en orden, cada tarea en
-un proceso propio, y se reanuda con el mismo comando si se interrumpe. Las
-etapas y sus módulos se describen en la
-[guía de campaña](../benchmarks/paper/README.md#campaña-completa-con-un-comando).
-Las siete geometrías se regeneran de forma determinista a partir de
-`benchmarks/paper/inputs/`; sus huellas están en `geometry_checks.json`.
+`tools/fetch_external.py` downloads UNO-CG (FANS) and FFTHomPy at the revisions
+pinned below; FANS also needs PyTorch with CUDA, h5py and einops.
+`benchmarks.paper.reproduce` runs every stage in order, each task in its own
+process, and resumes with the same command after interruption. The stages and
+their modules are described in the
+[campaign guide](../benchmarks/paper/README.md#complete-campaign-with-one-command).
+The seven geometries are regenerated deterministically from
+`benchmarks/paper/inputs/`; their hashes are in `geometry_checks.json`.
 
-## Entradas y protocolos
+## Inputs and protocols
 
-- `benchmarks/paper/inputs/`: geometrías, materiales y una imagen pública
-  comprimida con licencia CC BY 4.0 y procedencia. Las demás mallas se regeneran.
-- `benchmarks/paper/protocols/`: mallas, tolerancias, precisiones y sesiones.
-- `benchmarks/paper/run.py`: seis cargas Mandel por llamada; primera llamada y
-  llamadas calientes separadas, siempre desde cero.
-- [`benchmarks/paper/ablations/`](../benchmarks/paper/ablations/README.md): controles de implementación agrupados, ejecutados con `python -m benchmarks.paper.ablations`; resultados nuevos bajo `results/ablations/`.
-- `benchmarks/paper/summarize.py`: CSV y diagnósticos de una campaña nueva.
+- `benchmarks/paper/inputs/`: geometries, materials and a compressed public image
+  with a CC BY 4.0 license and provenance. Other grids are regenerated.
+- `benchmarks/paper/protocols/`: grids, tolerances, precision modes and sessions.
+- `benchmarks/paper/run.py`: six Mandel loads per call; separate first and warm
+  calls, always starting from zero.
+- [`benchmarks/paper/ablations/`](../benchmarks/paper/ablations/README.md): grouped
+  implementation controls, run with `python -m benchmarks.paper.ablations`; new
+  results are saved under `results/ablations/`.
+- `benchmarks/paper/summarize.py`: CSV files and diagnostics for a new campaign.
 
-La [guía de campaña](../benchmarks/paper/README.md) documenta cada cronómetro,
-norma residual, modo de precisión y medida de memoria. Las dos formulaciones
-usan normas distintas; una misma tolerancia no implica el mismo error físico.
-Los tiempos dependen del equipo, el entorno y la carga del dispositivo.
+The [campaign guide](../benchmarks/paper/README.md) documents each timer, residual
+norm, precision mode and memory measurement. The two formulations use different
+norms; the same tolerance does not imply the same physical error. Timings depend
+on the hardware, environment and device load.
 
-La API de uso habitual permite seleccionar `precision="fp32"`, `"fp64"` o
-`"mixed"` y detectar CPU/GPU automáticamente, como explica la
-[guía de uso](USAGE.md). Los ejecutores de rendimiento usan dispositivos y
-precisiones explícitos en sus protocolos: `run.py` exige CUDA por defecto y no
-lo sustituye por CPU. Sus protocolos conservan sus tolerancias propias; no se
-modifican al cambiar los valores predeterminados de la API de uso habitual.
+The standard API allows `precision="fp32"`, `"fp64"` or `"mixed"` and automatic
+CPU/GPU detection, as explained in the [usage guide](USAGE.md). Performance runners
+use explicit devices and precision modes in their protocols: `run.py` requires
+CUDA by default and does not fall back to a CPU. Protocols retain their own
+tolerances; changes to the standard API defaults do not alter them.
 
-## Referencias externas opcionales
+## Optional external references
 
-Las revisiones usadas por los adaptadores se fijan en
+The revisions used by the adapters are pinned in
 [external_sources.json](../benchmarks/paper/protocols/external_sources.json).
-Para obtener solo el código en checkouts locales ignorados:
+To obtain only the code in ignored local checkouts:
 
 ```bash
 git clone --filter=blob:none --sparse https://github.com/DataAnalyticsEngineering/UNOCG.git external/UNOCG
@@ -73,32 +74,32 @@ git -C external/FFTHomPy checkout 2c23c80dd2cab46f1090103e613b4f886b3daac7
 git -C external/FFTHomPy sparse-checkout set ffthompy
 ```
 
-FANS aquí es `FansPreconditioner` de UNOCG, implementado en PyTorch. No necesita
-pesos UNO ni datos de entrenamiento. Instala las dependencias de cada referencia
-en su entorno de benchmark; PyTorch necesita CUDA para FANS y CUPTI para perfiles.
-Los adaptadores reciben `--source` y conservan la revisión y huellas externas.
-FFTHomPy restaura aliases antiguos en proceso, sin editar el código original.
+FANS here is UNOCG's `FansPreconditioner`, implemented in PyTorch. It needs neither
+UNO weights nor training data. Install each reference's dependencies in its
+benchmark environment; PyTorch needs CUDA for FANS and CUPTI for profiling.
+Adapters accept `--source` and retain external revisions and hashes. FFTHomPy
+restores legacy aliases within the process without editing upstream code.
 
-## Distribución
+## Distribution
 
-El wheel contiene la biblioteca y sus licencias. El sdist añade las pruebas,
-ejemplos y entradas compactas para reproducir experimentos. Los datos y programas
-de terceros conservan sus licencias y atribuciones.
+The wheel contains the library and its licenses. The source distribution adds
+tests, examples and compact inputs for reproducing experiments. Third-party data
+and programs retain their licenses and attributions.
 
-Este repositorio público contiene únicamente el software lineal y sus
-benchmarks. Para exportar una instantánea del último commit:
+This public repository contains only the linear software and its benchmarks.
+To export a snapshot of the latest commit:
 
 ```bash
 python tools/export_public.py dist/cufhom-public.tar.gz
 ```
 
-Antes de publicar cambios, comprueba todos los commits y etiquetas:
+Before publishing changes, check all commits and tags:
 
 ```bash
 python tools/check_public_tree.py --all
 ```
 
-La comprobación rechaza rutas reservadas incluso en commits anteriores.
-Las reglas `export-ignore` afectan a los archivos descargables y no eliminan
-contenido del historial Git. El material de investigación reservado se mantiene
-en una copia local separada y no se envía a este repositorio.
+The check rejects reserved paths even in earlier commits. `export-ignore` rules
+affect downloadable archives and do not remove content from Git history.
+Reserved research material stays in a separate local checkout and is not sent
+to this repository.

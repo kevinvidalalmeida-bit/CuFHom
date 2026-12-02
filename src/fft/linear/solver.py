@@ -82,7 +82,7 @@ def _pack_cfield_sym21(Cfield: Any) -> Any:
     if Cfield.shape[0] == 21:
         return Cfield
     if Cfield.shape[0] != 6 or Cfield.shape[1] != 6:
-        raise ValueError(f"Cfield no tiene forma compatible para sym21: {Cfield.shape}")
+        raise ValueError(f"Cfield has an incompatible shape for sym21: {Cfield.shape}")
     if _CUPY_AVAILABLE and hasattr(Cfield, "get"):
         return cp.stack([Cfield[ii, jj] for ii, jj in SYM21_PAIRS], axis=0)
     return np.stack([Cfield[ii, jj] for ii, jj in SYM21_PAIRS], axis=0)
@@ -115,14 +115,14 @@ def _save_stress_slices_if_requested(
     component_ids = [int(value) for value in p.get("stress_slice_components", [0])]
     axis = int(p.get("stress_slice_axis", 2))
     if axis not in {0, 1, 2}:
-        raise ValueError("stress_slice_axis debe ser 0, 1 o 2.")
+        raise ValueError("stress_slice_axis must be 0, 1 or 2.")
     slice_index = int(p.get("stress_slice_index", int(Ngrid[axis]) // 2))
     slice_index = max(0, min(slice_index, int(Ngrid[axis]) - 1))
 
     solutions = prob.output.get("sol_primal")
     if solutions is None:
         raise RuntimeError(
-            "No hay sol_primal; activa store_solution_fields para guardar cortes de esfuerzo."
+            "No sol_primal is available; enable store_solution_fields to save stress slices."
         )
 
     mat = Material(material_conf)
@@ -142,15 +142,13 @@ def _save_stress_slices_if_requested(
     for load_id in load_ids:
         solution = solutions[load_id]
         if not hasattr(solution, "val"):
-            raise RuntimeError(
-                f"La solucion para load_id={load_id} no esta disponible."
-            )
+            raise RuntimeError(f"The solution for load_id={load_id} is not available.")
         stress = A(solution)
         stress_val = stress.val
         for component_id in component_ids:
             if component_id < 0 or component_id >= 6:
                 raise ValueError(
-                    "stress_slice_components debe contener indices entre 0 y 5."
+                    "stress_slice_components must contain indices between 0 and 5."
                 )
             component = stress_val[component_id]
             if axis == 0:
@@ -173,8 +171,8 @@ def _save_stress_slices_if_requested(
         "axis": axis,
         "slice_index": slice_index,
         "grid_shape": [int(v) for v in Ngrid],
-        "load_description": "load0..load5 = E11,E22,E33,E23,E13,E12 unitarios en notacion Mandel",
-        "units": "GPa para deformacion macroscopica unitaria",
+        "load_description": "load0..load5 = unit E11,E22,E33,E23,E13,E12 in Mandel notation",
+        "units": "GPa for unit macroscopic strain",
         "has_projection": save_projection,
     }
     arrays["metadata_json"] = np.array(json.dumps(metadata, ensure_ascii=False))
@@ -237,7 +235,7 @@ def _save_solution_fields_if_requested(
             "macro_subtracted": True,
             "saved_total_fields": False,
             "dtype": str(field_dtype),
-            "load_description": "load0..load5 = E11,E22,E33,E23,E13,E12 unitarios en notacion Mandel",
+            "load_description": "load0..load5 = unit E11,E22,E33,E23,E13,E12 in Mandel notation",
             "streamed": True,
         }
         p["_solution_fields_consumed"] = tuple(saved_load_ids)
@@ -249,7 +247,7 @@ def _save_solution_fields_if_requested(
 
     if solutions is None:
         raise RuntimeError(
-            "No hay sol_primal; activa store_solution_fields para guardar campos tangenciales."
+            "No sol_primal is available; enable store_solution_fields to save strain fluctuation fields."
         )
 
     arrays: dict[str, np.ndarray] = {}
@@ -259,7 +257,7 @@ def _save_solution_fields_if_requested(
         requested_field_dtype = _to_numpy_array(solutions[load_ids[0]].val).dtype
     field_dtype = np.dtype(requested_field_dtype or "float32")
     if field_dtype not in {np.dtype(np.float32), np.dtype(np.float64)}:
-        raise ValueError("solution_field_dtype debe ser float32 o float64.")
+        raise ValueError("solution_field_dtype must be float32 or float64.")
     saved_load_ids = []
     field_shape: list[int] = []
     # A device consumer receives CuPy fluctuations and never forces a host copy.
@@ -270,12 +268,10 @@ def _save_solution_fields_if_requested(
     )
     for load_id in load_ids:
         if load_id < 0 or load_id >= len(solutions):
-            raise ValueError("solution_field_load_ids debe contener indices validos.")
+            raise ValueError("solution_field_load_ids must contain valid indices.")
         solution = solutions[load_id]
         if not hasattr(solution, "val"):
-            raise RuntimeError(
-                f"La solucion para load_id={load_id} no esta disponible."
-            )
+            raise RuntimeError(f"The solution for load_id={load_id} is not available.")
         macro = _load_macro(p, load_id, field_dtype)
         if device_fields:
             fluctuation = cp.array(solution.val, dtype=field_dtype)
@@ -313,7 +309,7 @@ def _save_solution_fields_if_requested(
         "macro_subtracted": True,
         "saved_total_fields": bool(save_total and not consume_in_memory),
         "dtype": str(field_dtype),
-        "load_description": "load0..load5 = E11,E22,E33,E23,E13,E12 unitarios en notacion Mandel",
+        "load_description": "load0..load5 = unit E11,E22,E33,E23,E13,E12 in Mandel notation",
     }
     if consume_in_memory:
         p["_solution_fields_consumed"] = tuple(saved_load_ids)
@@ -333,7 +329,7 @@ def _save_solution_fields_if_requested(
         }
 
     if out_path is None:
-        raise RuntimeError("Falta solution_field_out_path para guardar los campos.")
+        raise RuntimeError("solution_field_out_path is required to save fields.")
     field_format = str(p.get("solution_field_format", "npy_dir")).strip().lower()
     if field_format == "npz_compressed":
         arrays["metadata_json"] = np.array(json.dumps(metadata, ensure_ascii=True))
@@ -345,7 +341,7 @@ def _save_solution_fields_if_requested(
         return {"solution_field_path": str(out_path), **metadata}
     if field_format != "npy_dir":
         raise ValueError(
-            "solution_field_format debe ser npy_dir, npz o npz_compressed."
+            "solution_field_format must be npy_dir, npz or npz_compressed."
         )
 
     field_dir = out_path.with_suffix("")
@@ -386,12 +382,12 @@ def _save_solution_sensitivities_if_requested(
     payload = prob.output.get("affine_sensitivity_primal")
     if not isinstance(payload, dict):
         raise RuntimeError(
-            "No hay sensibilidades afines; activa solution_sensitivity_*."
+            "No affine sensitivities are available; enable solution_sensitivity_*."
         )
 
     if "fields" not in payload:
         if not bool(payload.get("streamed", False)):
-            raise RuntimeError("No hay campos de sensibilidad afines en memoria.")
+            raise RuntimeError("No affine sensitivity fields are available in memory.")
         coefficient_names = [
             str(value)
             for value in payload.get("coefficient_names", AFFINE_SENSITIVITY_NAMES)
@@ -415,7 +411,7 @@ def _save_solution_sensitivities_if_requested(
             ),
             "field": "zero-mean exact discrete sensitivity strain d(fluctuation)/dgamma_q",
             "dtype": str(field_dtype),
-            "load_description": "load0..load5 = E11,E22,E33,E23,E13,E12 unitarios en notacion Mandel",
+            "load_description": "load0..load5 = unit E11,E22,E33,E23,E13,E12 in Mandel notation",
             "sensitivity_summary": prob.output.get(
                 "affine_sensitivity_summary_primal", {}
             ),
@@ -437,10 +433,10 @@ def _save_solution_sensitivities_if_requested(
     ]
     if fields.ndim != 6 or fields.shape[2] != 6:
         raise RuntimeError(
-            f"Sensibilidades afines con forma incompatible: {fields.shape}."
+            f"Affine sensitivities have an incompatible shape: {fields.shape}."
         )
     if fields.shape[0] != len(coefficient_names) or fields.shape[1] != len(load_ids):
-        raise RuntimeError("Metadatos de sensibilidades afines inconsistentes.")
+        raise RuntimeError("Inconsistent affine sensitivity metadata.")
 
     requested_field_dtype = p.get(
         "solution_sensitivity_dtype",
@@ -448,7 +444,7 @@ def _save_solution_sensitivities_if_requested(
     )
     field_dtype = np.dtype(requested_field_dtype or fields.dtype)
     if field_dtype not in {np.dtype(np.float32), np.dtype(np.float64)}:
-        raise ValueError("solution_sensitivity_dtype debe ser float32 o float64.")
+        raise ValueError("solution_sensitivity_dtype must be float32 or float64.")
 
     out_path = Path(str(out_path_raw)) if out_path_raw else None
     arrays: dict[str, np.ndarray] = {}
@@ -469,7 +465,7 @@ def _save_solution_sensitivities_if_requested(
         "field_shape": list(fields.shape[2:]),
         "field": "zero-mean exact discrete sensitivity strain d(fluctuation)/dgamma_q",
         "dtype": str(field_dtype),
-        "load_description": "load0..load5 = E11,E22,E33,E23,E13,E12 unitarios en notacion Mandel",
+        "load_description": "load0..load5 = unit E11,E22,E33,E23,E13,E12 in Mandel notation",
         "sensitivity_summary": prob.output.get("affine_sensitivity_summary_primal", {}),
     }
     if consume_in_memory:
@@ -489,7 +485,7 @@ def _save_solution_sensitivities_if_requested(
 
     if out_path is None:
         raise RuntimeError(
-            "Falta solution_sensitivity_out_path para guardar sensibilidades."
+            "solution_sensitivity_out_path is required to save sensitivities."
         )
     out_path.parent.mkdir(parents=True, exist_ok=True)
     arrays["metadata_json"] = np.array(json.dumps(metadata, ensure_ascii=True))
@@ -536,7 +532,7 @@ def _save_stress_volumes_if_requested(
     solutions = prob.output.get("sol_primal")
     if solutions is None:
         raise RuntimeError(
-            "No hay sol_primal; activa store_solution_fields para guardar volumenes de esfuerzo."
+            "No sol_primal is available; enable store_solution_fields to save stress volumes."
         )
 
     mat = Material(material_conf)
@@ -558,15 +554,13 @@ def _save_stress_volumes_if_requested(
     for load_id in load_ids:
         solution = solutions[load_id]
         if not hasattr(solution, "val"):
-            raise RuntimeError(
-                f"La solucion para load_id={load_id} no esta disponible."
-            )
+            raise RuntimeError(f"The solution for load_id={load_id} is not available.")
         stress = A(solution)
         stress_val = stress.val
         for component_id in by_load.get(load_id, []):
             if component_id < 0 or component_id >= 6:
                 raise ValueError(
-                    "stress_volume_components debe contener indices entre 0 y 5."
+                    "stress_volume_components must contain indices between 0 and 5."
                 )
             key = f"{component_names[component_id]}_load{load_id}"
             arrays[key] = _to_numpy_array(stress_val[component_id]).astype(np.float32)
@@ -577,8 +571,8 @@ def _save_stress_volumes_if_requested(
         "component_ids": component_ids,
         "pairs": [[int(load_id), int(component_id)] for load_id, component_id in pairs],
         "grid_shape": [int(v) for v in Ngrid],
-        "load_description": "load0..load5 = E11,E22,E33,E23,E13,E12 unitarios en notacion Mandel",
-        "units": "GPa para deformacion macroscopica unitaria",
+        "load_description": "load0..load5 = unit E11,E22,E33,E23,E13,E12 in Mandel notation",
+        "units": "GPa for unit macroscopic strain",
     }
     arrays["metadata_json"] = np.array(json.dumps(metadata, ensure_ascii=False))
     np.savez_compressed(out_path, **arrays)
@@ -593,7 +587,7 @@ def _group_quantized_orientations(
     fiber_orientations: np.ndarray,
     quantization: float,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Agrupa orientaciones cuantizadas y devuelve indice inverso y medias."""
+    """Group quantized orientations and return inverse indices and means."""
     orientations = np.asarray(fiber_orientations, dtype=np.float64)
     quantized = np.round(orientations * quantization).astype(np.int64)
 
@@ -764,7 +758,7 @@ def _build_affine_sensitivity_cfields(
     """Build full sym21 derivative fields on NumPy or CuPy, in bounded chunks."""
     use_gpu = xp is not np
     if use_gpu and cp is None:
-        raise RuntimeError("CuPy no esta disponible para construir sensibilidades GPU.")
+        raise RuntimeError("CuPy is not available to construct GPU sensitivities.")
     host_dtype = np.dtype(dtype).type
     field_dtype = (
         host_dtype
@@ -832,9 +826,9 @@ def _build_affine_sensitivity_operator_specs_gpu(
     kernel instead of materializing seven dense (21, *N) coefficient fields.
     """
     if cp is None:
-        raise RuntimeError("CuPy no esta disponible para construir sensibilidades GPU.")
+        raise RuntimeError("CuPy is not available to construct GPU sensitivities.")
     if np.dtype(dtype) != np.dtype(np.float32):
-        raise ValueError("Las sensibilidades indexadas GPU requieren float32.")
+        raise ValueError("Indexed GPU sensitivities require float32.")
 
     phase_arr = np.asarray(phase, dtype=np.uint8)
     ori_arr = np.asarray(ori, dtype=np.float64)
@@ -1016,7 +1010,7 @@ def _build_cfield_gpu(
     packed_sym21 = storage == "sym21"
     gpu_dtype = cp.float64 if np.asarray(Cm).dtype == np.float64 else cp.float32
     if indexed and not packed_sym21:
-        raise ValueError("Cfield indexado requiere storage='sym21'.")
+        raise ValueError("Indexed Cfield requires storage='sym21'.")
 
     gpu_groups = None
     if geometry_layout is None and indexed:
@@ -1248,9 +1242,9 @@ def _solve_homogenization(p: dict[str, Any]) -> np.ndarray:
             or directions.shape[1] != 6
             or not 1 <= len(directions) <= 6
         ):
-            raise ValueError("macro_strains debe tener forma (k, 6) con 1 <= k <= 6.")
+            raise ValueError("macro_strains must have shape (k, 6) with 1 <= k <= 6.")
         if not np.all(np.isfinite(directions)):
-            raise ValueError("macro_strains debe ser finito.")
+            raise ValueError("macro_strains must be finite.")
         p["macro_strains"] = directions
         p["active_load_ids"] = list(range(len(directions)))
         p["partial_load_output"] = True
@@ -1268,7 +1262,7 @@ def _solve_homogenization(p: dict[str, Any]) -> np.ndarray:
     )
     real_dtype = np.dtype(solver_real_dtype)
     if real_dtype not in {np.dtype(np.float32), np.dtype(np.float64)}:
-        raise ValueError("solver_real_dtype debe ser 'float32' o 'float64'.")
+        raise ValueError("solver_real_dtype must be 'float32' or 'float64'.")
     if explicit_material is not None and real_dtype != explicit_material.dtype:
         raise ValueError("Material and solver precision must agree")
     DTYPE = real_dtype.type
@@ -1306,7 +1300,7 @@ def _solve_homogenization(p: dict[str, Any]) -> np.ndarray:
     if solver_verbose:
         print(
             f"  [SOLVER] RVE | backend={fft_backend} | "
-            f"GPU={'SI' if use_gpu else 'NO'} | preloaded={'SI' if preloaded else 'NO'}",
+            f"GPU={'YES' if use_gpu else 'NO'} | preloaded={'YES' if preloaded else 'NO'}",
             flush=True,
         )
     io_t0 = time.perf_counter()
@@ -1371,7 +1365,7 @@ def _solve_homogenization(p: dict[str, Any]) -> np.ndarray:
     if composite_voxels:
         if composite_normal_source is None:
             raise ValueError(
-                "fiber_fraction_array/path requiere interface_normal_array/path para voxeles compuestos."
+                "fiber_fraction_array/path requires interface_normal_array/path for composite voxels."
             )
         if isinstance(composite_fraction_source, (str, os.PathLike)):
             fiber_fraction = np.load(composite_fraction_source)
@@ -1383,22 +1377,20 @@ def _solve_homogenization(p: dict[str, Any]) -> np.ndarray:
             interface_normal = np.asarray(composite_normal_source)
         if fiber_fraction.shape != phase.shape:
             raise ValueError(
-                "fiber_fraction debe tener la misma forma que phase: "
+                "fiber_fraction must have the same shape as phase: "
                 f"{fiber_fraction.shape} != {phase.shape}."
             )
         if interface_normal.shape != (*phase.shape, 3):
             raise ValueError(
-                "interface_normal debe tener forma (Nx,Ny,Nz,3): "
+                "interface_normal must have shape (Nx,Ny,Nz,3): "
                 f"{interface_normal.shape} != {(*phase.shape, 3)}."
             )
         if ori.shape != (*phase.shape, 3):
-            raise ValueError(
-                "ori debe tener forma (Nx,Ny,Nz,3) para voxeles compuestos."
-            )
+            raise ValueError("ori must have shape (Nx,Ny,Nz,3) for composite voxels.")
         if solution_sensitivity_requested:
             raise ValueError(
-                "Las sensibilidades afines no son validas para el laminado compuesto no lineal; "
-                "desactiva solution_sensitivity_* o usa el Cfield binario afín."
+                "Affine sensitivities are not valid for the nonlinear composite laminate; "
+                "disable solution_sensitivity_* or use the affine binary Cfield."
             )
 
     if explicit_material is not None:
@@ -1420,7 +1412,7 @@ def _solve_homogenization(p: dict[str, Any]) -> np.ndarray:
     cfield_precomputed = ("Cfield_array" in p) or ("Cfield_input_path" in p)
     if composite_voxels and cfield_precomputed:
         raise ValueError(
-            "Usa solo una ruta constitutiva: fiber_fraction/interface_normal o Cfield precomputado."
+            "Use only one constitutive path: fiber_fraction/interface_normal or precomputed Cfield."
         )
     # Binary voxels index one table row per orientation group; general and
     # laminated fields keep one tensor per voxel.
@@ -1464,7 +1456,7 @@ def _solve_homogenization(p: dict[str, Any]) -> np.ndarray:
             cfield_storage = "sym21"
         elif not (Cfield_shape[:2] == (6, 6) and Cfield_shape[2:] == (Nx, Ny, Nz)):
             raise ValueError(
-                "Cfield precomputado incompatible: "
+                "Incompatible precomputed Cfield: "
                 f"shape={Cfield_shape}, grid={(Nx, Ny, Nz)}."
             )
         Cfield = (cp if use_gpu else np).asarray(Cfield_raw, dtype=real_dtype)
@@ -1569,11 +1561,11 @@ def _solve_homogenization(p: dict[str, Any]) -> np.ndarray:
     )
     solver_atol = float(p.get("solver_atol", 0.0))
     if not np.isfinite(solver_rtol) or solver_rtol < 0.0:
-        raise ValueError("solver_rtol debe ser finito y no negativo.")
+        raise ValueError("solver_rtol must be finite and nonnegative.")
     if not np.isfinite(solver_atol) or solver_atol < 0.0:
-        raise ValueError("solver_atol debe ser finito y no negativo.")
+        raise ValueError("solver_atol must be finite and nonnegative.")
     if solver_rtol == 0.0 and solver_atol == 0.0:
-        raise ValueError("Se requiere solver_rtol > 0 o solver_atol > 0.")
+        raise ValueError("solver_rtol > 0 or solver_atol > 0 is required.")
     require_convergence = bool(p.get("require_convergence", True))
     solver_maxiter = int(p.get("solver_maxiter", 1000))
 
@@ -1718,23 +1710,21 @@ def _solve_homogenization(p: dict[str, Any]) -> np.ndarray:
                     ]
                 )
             else:
-                raise RuntimeError(
-                    "No se generaron todas las columnas parciales solicitadas."
-                )
+                raise RuntimeError("Not all requested partial columns were generated.")
         else:
             res_key = list(prob.output["mat_primal"].keys())[0]
             Ceff = prob.output["mat_primal"][res_key]
     except Exception as e:
-        raise RuntimeError(f"Ceff ausente o incompleto: {e}") from e
+        raise RuntimeError(f"Ceff is missing or incomplete: {e}") from e
 
     Ceff_to_save = np.asarray(_to_numpy_array(Ceff), dtype=np.float64)
     expected_columns = len(p.get("active_load_ids") or []) if partial_load_output else 6
     if Ceff_to_save.shape != (6, expected_columns):
         raise RuntimeError(
-            f"Ceff tiene forma {Ceff_to_save.shape}; se esperaba (6, {expected_columns})."
+            f"Ceff has shape {Ceff_to_save.shape}; expected (6, {expected_columns})."
         )
     if not np.all(np.isfinite(Ceff_to_save)):
-        raise RuntimeError("Ceff contiene valores NaN o infinitos.")
+        raise RuntimeError("Ceff contains NaN or infinite values.")
 
     application_timing = prob.output.get("application_timing", {})
     load_summary = (
@@ -1746,23 +1736,23 @@ def _solve_homogenization(p: dict[str, Any]) -> np.ndarray:
     if require_convergence:
         if not load_summary:
             raise RuntimeError(
-                "CuFHom Core no entrego diagnosticos de convergencia por carga."
+                "CuFHom Core did not return convergence diagnostics for each load."
             )
         if int(load_summary.get("load_count", -1)) != expected_columns:
             raise RuntimeError(
-                "Numero incompleto de cargas FFT: "
-                f"{load_summary.get('load_count')} de {expected_columns}."
+                "Incomplete FFT load count: "
+                f"{load_summary.get('load_count')} of {expected_columns}."
             )
         if not bool(load_summary.get("all_converged", False)):
             raise RuntimeError(
-                "Una o mas cargas FFT no convergieron: "
+                "One or more FFT loads did not converge: "
                 f"residual_rel_max={load_summary.get('final_norm_res_rel_max')}, "
                 f"maxiter={load_summary.get('maxiter')}."
             )
         if solution_sensitivity_requested:
             if not sensitivity_summary:
                 raise RuntimeError(
-                    "CuFHom Core no entrego diagnosticos de sensibilidad afin."
+                    "CuFHom Core did not return affine sensitivity diagnostics."
                 )
             sensitivity_residual = float(
                 sensitivity_summary.get("final_norm_res_rel_max", np.nan)
@@ -1774,7 +1764,7 @@ def _solve_homogenization(p: dict[str, Any]) -> np.ndarray:
                 or sensitivity_residual > maximum_allowed
             ):
                 raise RuntimeError(
-                    "Una o mas sensibilidades afines no convergieron: "
+                    "One or more affine sensitivities did not converge: "
                     f"residual_rel_max={sensitivity_summary.get('final_norm_res_rel_max')}, "
                     f"allowed={maximum_allowed:.3e}."
                 )
@@ -1812,11 +1802,11 @@ def _solve_homogenization(p: dict[str, Any]) -> np.ndarray:
         )
         if symmetry_defect > symmetry_tol:
             raise RuntimeError(
-                f"Ceff no es suficientemente simetrico: {symmetry_defect:.3e} > {symmetry_tol:.3e}."
+                f"Ceff is not sufficiently symmetric: {symmetry_defect:.3e} > {symmetry_tol:.3e}."
             )
         if min_eigenvalue <= spd_atol:
             raise RuntimeError(
-                f"Ceff no es SPD: lambda_min={min_eigenvalue:.6e} <= {spd_atol:.6e}."
+                f"Ceff is not SPD: lambda_min={min_eigenvalue:.6e} <= {spd_atol:.6e}."
             )
         if bool(p.get("symmetrize_ceff", True)):
             Ceff_to_save = Ceff_symmetric
@@ -1837,7 +1827,7 @@ def _solve_homogenization(p: dict[str, Any]) -> np.ndarray:
         if not isinstance(streamed_stresses, dict) or not bool(
             streamed_stresses.get("streamed", False)
         ):
-            raise RuntimeError("El consumidor de tensiones no recibio campos primales.")
+            raise RuntimeError("The stress consumer did not receive primal fields.")
         consumed_stresses = tuple(
             int(value) for value in streamed_stresses.get("load_ids", ())
         )

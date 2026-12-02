@@ -18,8 +18,7 @@ def gani_wavenumbers(shape, lengths):
     its wavenumber is zero on that axis, and the mode keeps the other two.
     Only a vanishing wavevector is excluded. Exclusion of whole Nyquist planes
     is biased stiff and the Moulinec-Suquet stress-free Nyquist treatment
-    biased soft against the trend of odd grids
-    (docs/gani_nyquist_impares_20261029.md); odd grids have no Nyquist index.
+    biased soft against the trend of odd grids; odd grids have no Nyquist index.
     """
     out = []
     for axis, (n, L) in enumerate(zip(shape, lengths)):

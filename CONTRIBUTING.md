@@ -1,9 +1,9 @@
-# Contribuir a CuFHom
+# Contributing to CuFHom
 
-Describe el problema y el comportamiento esperado antes de proponer cambios
-amplios en las formulaciones numéricas o en los formatos de datos.
+Describe the problem and expected behaviour before proposing broad changes to
+numerical formulations or data formats.
 
-## Entorno y comprobaciones
+## Environment and checks
 
 ```bash
 python3 -m venv .venv
@@ -15,45 +15,42 @@ python -m pytest
 python -m build
 ```
 
-Usa nombres y formato coherentes con PEP 8, y docstrings PEP 257 en los módulos,
-clases, funciones y métodos públicos del código propio. Documenta entradas,
-salidas, unidades, convenciones tensoriales y fallos cuando no sean evidentes.
-Ruff aplica las reglas configuradas en `pyproject.toml`; no sustituye una
-revisión del contenido de las docstrings. El núcleo incorporado conserva su
-formato y sus avisos originales.
+Use PEP 8 naming and formatting, and PEP 257 docstrings for public modules,
+classes, functions and methods in original code. Document inputs, outputs, units,
+tensor conventions and failures when they are not self-evident. Ruff applies the
+rules configured in `pyproject.toml`; it does not replace a review of docstring
+content. The incorporated core retains its original formatting and notices.
 
-Incluye pruebas de comportamiento con referencias analíticas o comprobaciones
-independientes cuando corresponda. Evita depender de los datos de las campañas.
-La [guía de pruebas](docs/TESTING.md) describe los marcadores CPU/GPU y la
-habilitación explícita de CUDA.
+Include behavioural tests with analytical references or independent checks where
+appropriate. Avoid depending on campaign data. The [testing guide](docs/TESTING.md)
+describes CPU/GPU markers and explicit CUDA opt-in.
 
-## Resultados y procedencia
+## Results and provenance
 
-Las campañas reproducibles están en
-[benchmarks/paper/](benchmarks/paper/README.md). Conserva las huellas de las
-fuentes y entradas cuando cambies un solver. Cada ejecución debe escribir un
-directorio nuevo para preservar resultados anteriores.
-No ejecutes benchmarks comparativos junto con otras cargas de GPU; registra el
-entorno, los residuos y la frontera exacta de cada cronómetro.
+Reproducible campaigns are in [benchmarks/paper/](benchmarks/paper/README.md).
+Preserve source and input hashes when changing a solver. Each run must write to a
+new directory to preserve previous results. Run comparative benchmarks with no
+other GPU workloads; record the environment, residuals and exact boundaries of
+each timer.
 
-El código propio se distribuye bajo la [licencia MIT](LICENSE). Conserva las
-licencias y atribuciones de terceros y documenta las condiciones de nuevos
-datos o materiales externos. La reproducción y la distribución se describen en
+Original code is distributed under the [MIT license](LICENSE). Preserve third-party
+licenses and attributions, and document the terms for new external data or
+materials. Reproducibility and distribution are described in
 [docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md).
 
-## Versionado
+## Versioning
 
-Seguimos [Semantic Versioning](https://semver.org/spec/v2.0.0.html):
-`MAJOR.MINOR.PATCH`. `1.0.0` identifica la primera API pública estable;
-los cambios incompatibles incrementan `MAJOR`, las funciones compatibles
-incrementan `MINOR` y las correcciones compatibles incrementan `PATCH`.
-Durante el desarrollo inicial se usa `0.y.z`. Una publicación conserva su
-identidad: los resultados históricos mantienen la versión realmente ejecutada.
-## Contenido público
+We follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html):
+`MAJOR.MINOR.PATCH`. `1.0.0` identifies the first stable public API; incompatible
+changes increment `MAJOR`, compatible features increment `MINOR`, and compatible
+fixes increment `PATCH`. Initial development uses `0.y.z`. A release retains its
+identity: historical results keep the version that was actually executed.
 
-Contribuye únicamente al software lineal y sus benchmarks. Mantén manuscritos,
-figuras, registros de mediciones e investigación no lineal fuera de este
-repositorio y de su historial. Las entradas redistribuibles y los protocolos
-permiten generar resultados nuevos, que se guardan en directorios ignorados.
-Ejecuta `python tools/check_public_tree.py --all` antes de enviar cambios.
-Las exclusiones de archivos descargables no protegen el historial Git.
+## Public content
+
+Contribute only to the linear software and its benchmarks. Keep manuscripts,
+figures, measurement records and nonlinear research out of this repository and
+its history. Redistributable inputs and protocols allow new results to be
+generated and saved in ignored directories. Run
+`python tools/check_public_tree.py --all` before pushing changes. Downloadable
+archive exclusions do not protect Git history.

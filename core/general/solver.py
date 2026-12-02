@@ -389,7 +389,7 @@ def _batched_tensor_scalar_products(X, Y):
     axes = (0,) + tuple(range(2, xval.ndim))
     if X.Fourier:
         if X.fft_form in ['r']:
-            raise NotImplementedError("batched_rhs con fft_form='r' aun no soporta scalar products en Fourier.")
+            raise NotImplementedError("batched_rhs with fft_form='r' does not yet support Fourier-space scalar products.")
         scal = xp.sum(xval * xp.conj(yval), axis=axes).real
     else:
         scal = xp.sum(xval * yval, axis=axes) / np.prod(X.N)
@@ -412,7 +412,7 @@ def CG_batched_tensor(Afun, B, x0=None, par=None):
     maxiter = int(par.get('maxiter', 1000))
     rtol, atol = _solver_tolerances(par)
     if not isinstance(B, Tensor) or B.order != 2:
-        raise ValueError("CG_batched_tensor requiere Tensor de orden 2 con shape=(D, n_rhs).")
+        raise ValueError("CG_batched_tensor requires an order-2 Tensor with shape=(D, n_rhs).")
 
     res = dict()
     if x0 is None:

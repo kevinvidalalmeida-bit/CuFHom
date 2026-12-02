@@ -59,12 +59,12 @@ def _tensor_apply_cupy(tensor, value, out=None):
                    'elasticity_hg2_direct', 'elasticity_g2_direct'):
         direct = elasticity_direct_array(base, value, out=out)
         if direct is None:
-            raise NotImplementedError("elasticity direct projection requiere CuPy.")
+            raise NotImplementedError("Direct elasticity projection requires CuPy.")
         return direct
     if multype in ('sym21_indexed', 'indexed_sym21'):
         indexed = indexed_sym21_array(base, value)
         if indexed is None:
-            raise NotImplementedError("material sym21 indexado requiere CuPy float32.")
+            raise NotImplementedError("Indexed sym21 material requires CuPy float32.")
         return indexed
 
     xp = get_array_module(value)
@@ -88,7 +88,7 @@ def _tensor_apply_cupy(tensor, value, out=None):
         for j in range(tval.shape[1]):
             out += tval[:, j, ...] * value[j, ...]
         return out
-    raise NotImplementedError(f"multype '{multype}' no soportado en backend CuPy.")
+    raise NotImplementedError(f"multype '{multype}' is not supported by the CuPy backend.")
 
 
 class DFT(TensorFuns):

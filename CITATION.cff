@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "Si utilizas CuFHom, cita este software y los artículos correspondientes."
+message: "If you use CuFHom, please cite this software and the corresponding papers."
 type: software
 title: CuFHom
 version: 0.1.2

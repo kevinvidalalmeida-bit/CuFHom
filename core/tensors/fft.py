@@ -37,7 +37,7 @@ _CUPY_PLAN_CACHE = {}
 def set_fft_backend(name):
     global FFT_BACKEND
     if name not in {"scipy", "pyfftw", "auto", "cupy"}:
-        raise ValueError("FFT backend debe ser 'scipy', 'pyfftw', 'cupy' o 'auto'.")
+        raise ValueError("FFT backend must be 'scipy', 'pyfftw', 'cupy' or 'auto'.")
     FFT_BACKEND = name
 
 
@@ -50,7 +50,7 @@ def set_cupy_plan_mode(mode, *, preserve_cache=False):
     """
     global CUPY_PLAN_MODE
     if mode not in {"auto", "manual", "none"}:
-        raise ValueError("CUPY_PLAN_MODE debe ser 'auto', 'manual' o 'none'.")
+        raise ValueError("CUPY_PLAN_MODE must be 'auto', 'manual' or 'none'.")
     if preserve_cache and mode == CUPY_PLAN_MODE:
         if CUPY_AVAILABLE:
             cp.fft.config.enable_nd_planning = mode != "none"
@@ -67,9 +67,9 @@ def get_fft_backend():
             return "pyfftw"
         return "scipy"
     if FFT_BACKEND == "pyfftw" and not PYFFTW_AVAILABLE:
-        raise RuntimeError("FFT_BACKEND='pyfftw' pero pyfftw no esta instalado.")
+        raise RuntimeError("FFT_BACKEND='pyfftw' but pyfftw is not installed.")
     if FFT_BACKEND == "cupy" and not CUPY_AVAILABLE:
-        raise RuntimeError("FFT_BACKEND='cupy' pero cupy no esta instalado.")
+        raise RuntimeError("FFT_BACKEND='cupy' but cupy is not installed.")
     return FFT_BACKEND
 
 
@@ -134,7 +134,7 @@ def to_backend_array(x, prefer_backend: str | None = None, copy: bool = False):
 
     if prefer_backend == "cupy":
         if not CUPY_AVAILABLE:
-            raise RuntimeError("Backend CuPy solicitado pero cupy no esta disponible.")
+            raise RuntimeError("CuPy backend requested but cupy is not available.")
         if is_cupy_array(x):
             return cp.array(x, copy=copy) if copy else x
         return cp.array(x, copy=copy) if copy else cp.asarray(x)
@@ -180,7 +180,7 @@ def _fft_module_for_value(x):
     backend = get_fft_backend()
     if backend == "cupy" or is_cupy_array(x):
         if not CUPY_AVAILABLE:
-            raise RuntimeError("Backend CuPy solicitado pero cupy no esta disponible.")
+            raise RuntimeError("CuPy backend requested but cupy is not available.")
         return cupy_fft
     if backend == "pyfftw":
         return pyfftw_fft
